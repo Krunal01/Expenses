@@ -4,7 +4,7 @@ import { api } from '../api';
 
 export default function AuthPage({ onLogin }) {
   const [email, setEmail] = useState('admin@expensetracker.com');
-  const [password, setPassword] = useState('admin123');
+  const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -65,12 +65,6 @@ export default function AuthPage({ onLogin }) {
             {loading ? 'Signing in...' : 'Sign In (1-Day Session)'}
           </button>
         </form>
-
-        <div className="hint-box">
-          Default Admin: <strong>admin@expensetracker.com</strong> / <strong>admin123</strong>
-          <br />
-          Cookie session automatically expires after 24 hours.
-        </div>
       </div>
     </div>
   );

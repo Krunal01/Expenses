@@ -23,7 +23,7 @@ const transactionSchema = new mongoose.Schema({
   },
   paymentMode: {
     type: String,
-    enum: ['online', 'cash'],
+    enum: ['online', 'cash', 'netbanking', 'credit', 'debit', 'cheque'],
     default: 'online',
   },
   date: {

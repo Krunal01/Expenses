@@ -75,7 +75,7 @@ app.get('/api/transactions', authMiddleware, async (req, res) => {
     const { type, paymentMode, startDate, endDate } = req.query;
     const filter = {};
     if (type && ['expense', 'income'].includes(type)) filter.type = type;
-    if (paymentMode && ['online', 'cash'].includes(paymentMode)) filter.paymentMode = paymentMode;
+    if (paymentMode && ['online', 'cash', 'netbanking', 'credit', 'debit', 'cheque'].includes(paymentMode)) filter.paymentMode = paymentMode;
     if (startDate || endDate) {
       filter.date = {};
       if (startDate) filter.date.$gte = new Date(startDate);
@@ -174,7 +174,27 @@ app.get('/api/dashboard/stats', authMiddleware, async (req, res) => {
       date: { $gte: startDate, $lte: now },
     }).sort({ date: 1 });
 
-    let totalIncome = 0;
+    // Find latest 1-month Salary entry in the current year to maintain NetBalance across filters
+    const yearStart = new Date(now.getFullYear(), 0, 1);
+    const latestSalaryTx = await Transaction.findOne({
+      type: 'income',
+      category: 'Salary',
+      date: { $gte: yearStart, $lte: now },
+    }).sort({ date: -1, createdAt: -1 });
+
+    const monthlySalary = latestSalaryTx ? Number(latestSalaryTx.amount || 0) : 0;
+    const rangeMonthsMap = {
+      day: 1,
+      week: 1,
+      month: 1,
+      '3month': 3,
+      '6month': 6,
+      year: 12,
+    };
+    const expectedSalaryForRange = monthlySalary * (rangeMonthsMap[range] || 1);
+
+    let nonSalaryIncome = 0;
+    let actualSalaryInRange = 0;
     let totalExpense = 0;
     let onlineExpense = 0;
     let cashExpense = 0;
@@ -195,7 +215,11 @@ app.get('/api/dashboard/stats', authMiddleware, async (req, res) => {
       }
 
       if (tx.type === 'income') {
-        totalIncome += amt;
+        if (tx.category === 'Salary') {
+          actualSalaryInRange += amt;
+        } else {
+          nonSalaryIncome += amt;
+        }
         timelineMap[dateKey].income += amt;
         if (tx.paymentMode === 'cash') cashIncome += amt;
         else onlineIncome += amt;
@@ -209,6 +233,9 @@ app.get('/api/dashboard/stats', authMiddleware, async (req, res) => {
       }
     });
 
+    const effectiveSalary = Math.max(actualSalaryInRange, expectedSalaryForRange);
+    const totalIncome = nonSalaryIncome + effectiveSalary;
+
     const categoryBreakdown = Object.entries(categoryMap).map(([name, value]) => ({
       name,
       value,
@@ -221,6 +248,7 @@ app.get('/api/dashboard/stats', authMiddleware, async (req, res) => {
       totalIncome,
       totalExpense,
       balance: totalIncome - totalExpense,
+      monthlySalary,
       onlineExpense,
       cashExpense,
       onlineIncome,

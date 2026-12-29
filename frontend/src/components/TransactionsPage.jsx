@@ -4,13 +4,30 @@ import { api } from '../api';
 
 const EXPENSE_CATEGORIES = [
   'Food',
+  'Petrol',
+  'Mobile Recharge',
   'Transport',
   'Shopping',
   'Bills',
-  'Health',
+  'Medical',
+  'Fee',
+  'Education',
+  'Penalty',
   'Entertainment',
   'Groceries',
+  'Rent',
+  'Electricity',
+  'Travel',
   'Other',
+];
+
+const PAYMENT_MODES = [
+  { value: 'online', label: 'Online (UPI)' },
+  { value: 'cash', label: 'Cash' },
+  { value: 'netbanking', label: 'Netbanking' },
+  { value: 'credit', label: 'Credit' },
+  { value: 'debit', label: 'Debit' },
+  { value: 'cheque', label: 'Cheque' },
 ];
 
 const INCOME_CATEGORIES = ['Salary', 'Freelance', 'Bonus', 'Investment', 'Gift', 'Other'];
@@ -26,7 +43,6 @@ export default function TransactionsPage({ defaultType = 'expense', onAuthError 
     defaultType === 'income' ? INCOME_CATEGORIES[0] : EXPENSE_CATEGORIES[0]
   );
   const [paymentMode, setPaymentMode] = useState('online');
-  const [date, setDate] = useState(() => new Date().toISOString().split('T')[0]);
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -63,7 +79,7 @@ export default function TransactionsPage({ defaultType = 'expense', onAuthError 
         amount: Number(amount),
         category,
         paymentMode,
-        date,
+        date: new Date().toISOString(),
         notes,
       });
       setTitle('');
@@ -105,18 +121,15 @@ export default function TransactionsPage({ defaultType = 'expense', onAuthError 
           >
             All Modes
           </button>
-          <button
-            className={`pill ${filterMode === 'online' ? 'active' : ''}`}
-            onClick={() => setFilterMode('online')}
-          >
-            Online
-          </button>
-          <button
-            className={`pill ${filterMode === 'cash' ? 'active' : ''}`}
-            onClick={() => setFilterMode('cash')}
-          >
-            Cash
-          </button>
+          {PAYMENT_MODES.map((mode) => (
+            <button
+              key={mode.value}
+              className={`pill ${filterMode === mode.value ? 'active' : ''}`}
+              onClick={() => setFilterMode(mode.value)}
+            >
+              {mode.label.split(' ')[0]}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -174,20 +187,12 @@ export default function TransactionsPage({ defaultType = 'expense', onAuthError 
                 value={paymentMode}
                 onChange={(e) => setPaymentMode(e.target.value)}
               >
-                <option value="online">Online (UPI / Card / Bank)</option>
-                <option value="cash">Offline Cash</option>
+                {PAYMENT_MODES.map((mode) => (
+                  <option key={mode.value} value={mode.value}>
+                    {mode.label}
+                  </option>
+                ))}
               </select>
-            </div>
-
-            <div className="form-group">
-              <label>Date</label>
-              <input
-                type="date"
-                className="form-control"
-                value={date}
-                onChange={(e) => setDate(e.target.value)}
-                required
-              />
             </div>
 
             <div className="form-group">
@@ -241,7 +246,7 @@ export default function TransactionsPage({ defaultType = 'expense', onAuthError 
                     <div className="tx-meta">
                       <span>{tx.category}</span>
                       <span>•</span>
-                      <span>{new Date(tx.date).toLocaleDateString('en-IN')}</span>
+                      <span>{new Date(tx.date).toLocaleString('en-IN')}</span>
                       <span className={`mode-tag ${tx.paymentMode}`}>{tx.paymentMode}</span>
                       {tx.notes && <span>• {tx.notes}</span>}
                     </div>
