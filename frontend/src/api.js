@@ -1,4 +1,4 @@
-const BASE_URL = "https://expenses-9gks.onrender.com/";
+const BASE_URL = "https://expenses-9gks.onrender.com/api";
 
 async function request(path, options = {}) {
   const res = await fetch(`${BASE_URL}${path}`, {
