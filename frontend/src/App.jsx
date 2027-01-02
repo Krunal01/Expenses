@@ -30,9 +30,17 @@ export default function App() {
   if (checkingAuth) {
     return (
       <div className="auth-wrapper">
-        <div className="auth-card" style={{ textAlign: 'center' }}>
-          Checking session...
-        </div>
+        <div
+          style={{
+            width: 32,
+            height: 32,
+            border: '3px solid rgba(99, 102, 241, 0.2)',
+            borderTopColor: '#6366f1',
+            borderRadius: '50%',
+            animation: 'spin 0.7s linear infinite',
+          }}
+        />
+        <style>{`@keyframes spin { to { transform: rotate(360deg); } }`}</style>
       </div>
     );
   }

@@ -106,13 +106,15 @@ app.get('/api/transactions', authMiddleware, async (req, res) => {
 app.post('/api/transactions', authMiddleware, async (req, res) => {
   try {
     const { type, title, amount, category, paymentMode, date, notes } = req.body;
+    const txDate = date ? new Date(date) : new Date();
     const tx = await Transaction.create({
       type,
       title,
       amount: Number(amount),
       category,
       paymentMode: paymentMode || 'online',
-      date: date ? new Date(date) : new Date(),
+      date: txDate,
+      dateUTC: txDate.toISOString(),
       notes: notes || '',
     });
     res.status(201).json(tx);
@@ -124,6 +126,7 @@ app.post('/api/transactions', authMiddleware, async (req, res) => {
 app.put('/api/transactions/:id', authMiddleware, async (req, res) => {
   try {
     const { type, title, amount, category, paymentMode, date, notes } = req.body;
+    const txDate = date ? new Date(date) : undefined;
     const tx = await Transaction.findByIdAndUpdate(
       req.params.id,
       {
@@ -132,7 +135,8 @@ app.put('/api/transactions/:id', authMiddleware, async (req, res) => {
         amount: Number(amount),
         category,
         paymentMode,
-        date: date ? new Date(date) : undefined,
+        date: txDate,
+        ...(txDate ? { dateUTC: txDate.toISOString() } : {}),
         notes,
       },
       { new: true, runValidators: true }
@@ -161,6 +165,8 @@ app.get('/api/dashboard/stats', authMiddleware, async (req, res) => {
     const now = new Date();
     const startDate = new Date(now);
 
+    let endDate = new Date(now);
+
     switch (range) {
       case 'day':
         startDate.setHours(0, 0, 0, 0);
@@ -169,7 +175,13 @@ app.get('/api/dashboard/stats', authMiddleware, async (req, res) => {
         startDate.setDate(now.getDate() - 7);
         break;
       case 'month':
-        startDate.setMonth(now.getMonth() - 1);
+        startDate.setDate(1);
+        startDate.setHours(0, 0, 0, 0);
+        break;
+      case 'lastMonth':
+        startDate.setMonth(now.getMonth() - 1, 1);
+        startDate.setHours(0, 0, 0, 0);
+        endDate = new Date(now.getFullYear(), now.getMonth(), 0, 23, 59, 59, 999);
         break;
       case '3month':
         startDate.setMonth(now.getMonth() - 3);
@@ -185,15 +197,14 @@ app.get('/api/dashboard/stats', authMiddleware, async (req, res) => {
     }
 
     const transactions = await Transaction.find({
-      date: { $gte: startDate, $lte: now },
+      date: { $gte: startDate, $lte: endDate },
     }).sort({ date: 1 });
 
-    // Find latest 1-month Salary entry in the current year to maintain NetBalance across filters
-    const yearStart = new Date(now.getFullYear(), 0, 1);
+    // Find latest 1-month Salary entry up to now (carries forward across months/years; new salary overrides onwards)
     const latestSalaryTx = await Transaction.findOne({
       type: 'income',
       category: 'Salary',
-      date: { $gte: yearStart, $lte: now },
+      date: { $lte: endDate },
     }).sort({ date: -1, createdAt: -1 });
 
     const monthlySalary = latestSalaryTx ? Number(latestSalaryTx.amount || 0) : 0;
@@ -201,6 +212,7 @@ app.get('/api/dashboard/stats', authMiddleware, async (req, res) => {
       day: 1,
       week: 1,
       month: 1,
+      lastMonth: 1,
       '3month': 3,
       '6month': 6,
       year: 12,

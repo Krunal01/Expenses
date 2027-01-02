@@ -30,6 +30,10 @@ const transactionSchema = new mongoose.Schema({
     type: Date,
     default: Date.now,
   },
+  dateUTC: {
+    type: String,
+    default: () => new Date().toISOString(),
+  },
   notes: {
     type: String,
     trim: true,

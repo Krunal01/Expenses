@@ -26,7 +26,8 @@ import { api } from '../api';
 const RANGES = [
   { key: 'day', label: 'Today' },
   { key: 'week', label: '1 Week' },
-  { key: 'month', label: '1 Month' },
+  { key: 'month', label: 'Current Month' },
+  { key: 'lastMonth', label: 'Last Month' },
   { key: '3month', label: '3 Months' },
   { key: '6month', label: '6 Months' },
   { key: 'year', label: '1 Year' },
@@ -38,7 +39,7 @@ const formatINR = (num) =>
   `₹${Number(num || 0).toLocaleString('en-IN', { maximumFractionDigits: 0 })}`;
 
 export default function Dashboard({ onAuthError }) {
-  const [range, setRange] = useState('month');
+  const [range, setRange] = useState('lastMonth');
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
 

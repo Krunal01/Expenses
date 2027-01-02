@@ -32,6 +32,22 @@ const PAYMENT_MODES = [
 
 const INCOME_CATEGORIES = ['Salary', 'Freelance', 'Bonus', 'Investment', 'Gift', 'Other'];
 
+const formatDateTime = (value) => {
+  const d = new Date(value);
+  const datePart = d.toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+  const timePart = d.toLocaleTimeString('en-US', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: true,
+  });
+  return `${datePart}, ${timePart}`;
+};
+
 export default function TransactionsPage({ defaultType = 'expense', onAuthError }) {
   const [transactions, setTransactions] = useState([]);
   const [filterMode, setFilterMode] = useState('');
@@ -206,9 +222,9 @@ export default function TransactionsPage({ defaultType = 'expense', onAuthError 
             </div>
 
             <div className="form-group">
-              <label>Date (Optional)</label>
+              <label>Date & Time (Optional)</label>
               <input
-                type="date"
+                type="datetime-local"
                 className="form-control"
                 value={date}
                 onChange={(e) => setDate(e.target.value)}
@@ -284,7 +300,7 @@ export default function TransactionsPage({ defaultType = 'expense', onAuthError 
             <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.88rem' }}>
               <thead>
                 <tr style={{ borderBottom: '2px solid var(--border)', textAlign: 'left', color: 'var(--text-muted)' }}>
-                  <th style={{ padding: '10px 8px' }}>Title</th>
+                  <th style={{ padding: '10px 8px', minWidth: 160, whiteSpace: 'nowrap' }}>Title</th>
                   <th style={{ padding: '10px 8px' }}>Category</th>
                   <th style={{ padding: '10px 8px' }}>Mode</th>
                   <th style={{ padding: '10px 8px' }}>Date & Time</th>
@@ -295,7 +311,7 @@ export default function TransactionsPage({ defaultType = 'expense', onAuthError 
               <tbody>
                 {transactions.map((tx) => (
                   <tr key={tx._id} style={{ borderBottom: '1px solid var(--border)' }}>
-                    <td style={{ padding: '10px 8px', fontWeight: 600 }}>
+                    <td style={{ padding: '10px 8px', fontWeight: 600, minWidth: 160, whiteSpace: 'nowrap' }}>
                       <div>{tx.title}</div>
                       {tx.notes && (
                         <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 400 }}>
@@ -308,7 +324,7 @@ export default function TransactionsPage({ defaultType = 'expense', onAuthError 
                       <span className={`mode-tag ${tx.paymentMode}`}>{tx.paymentMode}</span>
                     </td>
                     <td style={{ padding: '10px 8px', whiteSpace: 'nowrap', color: 'var(--text-muted)' }}>
-                      {new Date(tx.date).toLocaleString('en-IN')}
+                      {formatDateTime(tx.date)}
                     </td>
                     <td
                       style={{
@@ -405,10 +421,10 @@ export default function TransactionsPage({ defaultType = 'expense', onAuthError 
                     <span style={{ color: 'var(--text-muted)' }}>Payment Mode</span>
                     <span className={`mode-tag ${tx.paymentMode}`}>{tx.paymentMode}</span>
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-                    <span style={{ color: 'var(--text-muted)' }}>Date & Time</span>
-                    <span style={{ textAlign: 'right' }}>
-                      {new Date(tx.date).toLocaleString('en-IN')}
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+                    <span style={{ color: 'var(--text-muted)', flexShrink: 0 }}>Date & Time</span>
+                    <span style={{ textAlign: 'right', whiteSpace: 'nowrap', fontSize: '0.82rem' }}>
+                      {formatDateTime(tx.date)}
                     </span>
                   </div>
                   {tx.notes && (
@@ -453,9 +469,7 @@ export default function TransactionsPage({ defaultType = 'expense', onAuthError 
               <h3 style={{ margin: 0, fontSize: '1.1rem' }}>Confirm Delete</h3>
             </div>
             <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.92rem' }}>
-              Are you sure you want to delete{' '}
-              <strong style={{ color: 'var(--text-main, #0f172a)' }}>{deleteTarget.title}</strong> (₹
-              {Number(deleteTarget.amount).toLocaleString('en-IN')})?
+              Are you sure want to delete?
             </p>
             <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
               <button
