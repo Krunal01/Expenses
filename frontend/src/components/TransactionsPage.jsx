@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { PlusCircle, Trash2, ArrowUpRight, ArrowDownRight } from 'lucide-react';
+import { PlusCircle, Trash2, ArrowUpRight, ArrowDownRight, LayoutGrid, Table as TableIcon, AlertTriangle } from 'lucide-react';
 import { api } from '../api';
 
 const EXPENSE_CATEGORIES = [
@@ -43,8 +43,12 @@ export default function TransactionsPage({ defaultType = 'expense', onAuthError 
     defaultType === 'income' ? INCOME_CATEGORIES[0] : EXPENSE_CATEGORIES[0]
   );
   const [paymentMode, setPaymentMode] = useState('online');
+  const [date, setDate] = useState('');
   const [notes, setNotes] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [viewMode, setViewMode] = useState('card');
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
 
   const categories = defaultType === 'income' ? INCOME_CATEGORIES : EXPENSE_CATEGORIES;
 
@@ -79,11 +83,12 @@ export default function TransactionsPage({ defaultType = 'expense', onAuthError 
         amount: Number(amount),
         category,
         paymentMode,
-        date: new Date().toISOString(),
+        date: date ? new Date(date).toISOString() : new Date().toISOString(),
         notes,
       });
       setTitle('');
       setAmount('');
+      setDate('');
       setNotes('');
       await loadData();
     } catch (err) {
@@ -93,12 +98,17 @@ export default function TransactionsPage({ defaultType = 'expense', onAuthError 
     }
   };
 
-  const handleDelete = async (id) => {
+  const confirmDelete = async () => {
+    if (!deleteTarget) return;
+    setDeleting(true);
     try {
-      await api.deleteTransaction(id);
-      setTransactions((prev) => prev.filter((t) => t._id !== id));
+      await api.deleteTransaction(deleteTarget._id);
+      setTransactions((prev) => prev.filter((t) => t._id !== deleteTarget._id));
+      setDeleteTarget(null);
     } catch (err) {
       if (err.status === 401) onAuthError();
+    } finally {
+      setDeleting(false);
     }
   };
 
@@ -196,6 +206,16 @@ export default function TransactionsPage({ defaultType = 'expense', onAuthError 
             </div>
 
             <div className="form-group">
+              <label>Date (Optional)</label>
+              <input
+                type="date"
+                className="form-control"
+                value={date}
+                onChange={(e) => setDate(e.target.value)}
+              />
+            </div>
+
+            <div className="form-group">
               <label>Notes (Optional)</label>
               <input
                 type="text"
@@ -222,55 +242,242 @@ export default function TransactionsPage({ defaultType = 'expense', onAuthError 
       </div>
 
       <div className="card">
-        <div className="card-title">
-          {defaultType === 'income' ? 'Income History' : 'Expense History'} ({transactions.length})
+        <div
+          className="card-title"
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            alignItems: 'center',
+            flexWrap: 'wrap',
+            gap: 10,
+          }}
+        >
+          <span>
+            {defaultType === 'income' ? 'Income History' : 'Expense History'} ({transactions.length})
+          </span>
+          <div className="range-pills">
+            <button
+              type="button"
+              className={`pill ${viewMode === 'card' ? 'active' : ''}`}
+              onClick={() => setViewMode('card')}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+            >
+              <LayoutGrid size={14} /> Cards
+            </button>
+            <button
+              type="button"
+              className={`pill ${viewMode === 'table' ? 'active' : ''}`}
+              onClick={() => setViewMode('table')}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+            >
+              <TableIcon size={14} /> Table
+            </button>
+          </div>
         </div>
+
         {loading ? (
           <p style={{ color: 'var(--text-muted)' }}>Loading...</p>
         ) : transactions.length === 0 ? (
           <p style={{ color: 'var(--text-muted)' }}>No entries found.</p>
-        ) : (
-          <div className="tx-list">
-            {transactions.map((tx) => (
-              <div className="tx-item" key={tx._id}>
-                <div className="tx-left">
-                  <div className={`tx-badge ${tx.type}`}>
-                    {tx.type === 'income' ? (
-                      <ArrowUpRight size={20} />
-                    ) : (
-                      <ArrowDownRight size={20} />
-                    )}
-                  </div>
-                  <div style={{ minWidth: 0 }}>
-                    <div className="tx-title">{tx.title}</div>
-                    <div className="tx-meta">
-                      <span>{tx.category}</span>
-                      <span>•</span>
-                      <span>{new Date(tx.date).toLocaleString('en-IN')}</span>
+        ) : viewMode === 'table' ? (
+          <div style={{ overflowX: 'auto' }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '0.88rem' }}>
+              <thead>
+                <tr style={{ borderBottom: '2px solid var(--border)', textAlign: 'left', color: 'var(--text-muted)' }}>
+                  <th style={{ padding: '10px 8px' }}>Title</th>
+                  <th style={{ padding: '10px 8px' }}>Category</th>
+                  <th style={{ padding: '10px 8px' }}>Mode</th>
+                  <th style={{ padding: '10px 8px' }}>Date & Time</th>
+                  <th style={{ padding: '10px 8px', textAlign: 'right' }}>Amount</th>
+                  <th style={{ padding: '10px 8px', textAlign: 'center' }}>Action</th>
+                </tr>
+              </thead>
+              <tbody>
+                {transactions.map((tx) => (
+                  <tr key={tx._id} style={{ borderBottom: '1px solid var(--border)' }}>
+                    <td style={{ padding: '10px 8px', fontWeight: 600 }}>
+                      <div>{tx.title}</div>
+                      {tx.notes && (
+                        <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)', fontWeight: 400 }}>
+                          {tx.notes}
+                        </div>
+                      )}
+                    </td>
+                    <td style={{ padding: '10px 8px' }}>{tx.category}</td>
+                    <td style={{ padding: '10px 8px' }}>
                       <span className={`mode-tag ${tx.paymentMode}`}>{tx.paymentMode}</span>
-                      {tx.notes && <span>• {tx.notes}</span>}
+                    </td>
+                    <td style={{ padding: '10px 8px', whiteSpace: 'nowrap', color: 'var(--text-muted)' }}>
+                      {new Date(tx.date).toLocaleString('en-IN')}
+                    </td>
+                    <td
+                      style={{
+                        padding: '10px 8px',
+                        textAlign: 'right',
+                        fontWeight: 700,
+                        whiteSpace: 'nowrap',
+                      }}
+                      className={`tx-amount ${tx.type}`}
+                    >
+                      {tx.type === 'income' ? '+' : '-'}₹{Number(tx.amount).toLocaleString('en-IN')}
+                    </td>
+                    <td style={{ padding: '10px 8px', textAlign: 'center' }}>
+                      <button
+                        className="btn btn-danger"
+                        onClick={() => setDeleteTarget(tx)}
+                        title="Delete"
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+            {transactions.map((tx) => (
+              <div
+                key={tx._id}
+                style={{
+                  border: '1px solid var(--border)',
+                  borderRadius: 12,
+                  padding: 14,
+                  background: 'var(--bg-card, #ffffff)',
+                  display: 'flex',
+                  flexDirection: 'column',
+                  gap: 10,
+                }}
+              >
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 10,
+                  }}
+                >
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
+                    <div className={`tx-badge ${tx.type}`}>
+                      {tx.type === 'income' ? (
+                        <ArrowUpRight size={18} />
+                      ) : (
+                        <ArrowDownRight size={18} />
+                      )}
                     </div>
+                    <div
+                      className="tx-title"
+                      style={{ fontWeight: 700, fontSize: '0.98rem', wordBreak: 'break-word' }}
+                    >
+                      {tx.title}
+                    </div>
+                  </div>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexShrink: 0 }}>
+                    <div className={`tx-amount ${tx.type}`} style={{ fontWeight: 700 }}>
+                      {tx.type === 'income' ? '+' : '-'}₹{Number(tx.amount).toLocaleString('en-IN')}
+                    </div>
+                    <button
+                      className="btn btn-danger"
+                      onClick={() => setDeleteTarget(tx)}
+                      title="Delete"
+                    >
+                      <Trash2 size={15} />
+                    </button>
                   </div>
                 </div>
 
-                <div className="tx-right">
-                  <div className={`tx-amount ${tx.type}`}>
-                    {tx.type === 'income' ? '+' : '-'}₹
-                    {Number(tx.amount).toLocaleString('en-IN')}
+                <div
+                  style={{
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: 6,
+                    paddingTop: 8,
+                    borderTop: '1px solid var(--border)',
+                    fontSize: '0.84rem',
+                  }}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                    <span style={{ color: 'var(--text-muted)' }}>Category</span>
+                    <span style={{ fontWeight: 600 }}>{tx.category}</span>
                   </div>
-                  <button
-                    className="btn btn-danger"
-                    onClick={() => handleDelete(tx._id)}
-                    title="Delete"
-                  >
-                    <Trash2 size={16} />
-                  </button>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                    <span style={{ color: 'var(--text-muted)' }}>Payment Mode</span>
+                    <span className={`mode-tag ${tx.paymentMode}`}>{tx.paymentMode}</span>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                    <span style={{ color: 'var(--text-muted)' }}>Date & Time</span>
+                    <span style={{ textAlign: 'right' }}>
+                      {new Date(tx.date).toLocaleString('en-IN')}
+                    </span>
+                  </div>
+                  {tx.notes && (
+                    <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+                      <span style={{ color: 'var(--text-muted)' }}>Notes</span>
+                      <span style={{ textAlign: 'right', wordBreak: 'break-word' }}>{tx.notes}</span>
+                    </div>
+                  )}
                 </div>
               </div>
             ))}
           </div>
         )}
       </div>
+
+      {deleteTarget && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(15, 23, 42, 0.55)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 16,
+            zIndex: 1000,
+          }}
+        >
+          <div
+            className="card"
+            style={{
+              maxWidth: 400,
+              width: '100%',
+              padding: 24,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 16,
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, color: '#e11d48' }}>
+              <AlertTriangle size={22} />
+              <h3 style={{ margin: 0, fontSize: '1.1rem' }}>Confirm Delete</h3>
+            </div>
+            <p style={{ margin: 0, color: 'var(--text-muted)', fontSize: '0.92rem' }}>
+              Are you sure you want to delete{' '}
+              <strong style={{ color: 'var(--text-main, #0f172a)' }}>{deleteTarget.title}</strong> (₹
+              {Number(deleteTarget.amount).toLocaleString('en-IN')})?
+            </p>
+            <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10 }}>
+              <button
+                type="button"
+                className="pill"
+                onClick={() => setDeleteTarget(null)}
+                disabled={deleting}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn-danger"
+                onClick={confirmDelete}
+                disabled={deleting}
+              >
+                {deleting ? 'Deleting...' : 'Delete'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
